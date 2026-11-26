@@ -183,19 +183,9 @@
     ctx.save();
     ctx.translate(bird.x - bird.home.face * bird.size * 0.06, bird.home.y + 1.2);
     ctx.globalAlpha = proximity;
-    if (night) {
-      ctx.font = '600 ' + Math.max(4, bird.size * 0.103) + 'px ' + font;
-      ctx.fillStyle = "#0c121b";
-      ctx.fillText(".:-=-:.", 0, 0);
-      ctx.restore();
-      return;
-    }
-    ctx.scale(bird.size * 0.38, bird.size * 0.062);
-    const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-    shadow.addColorStop(0, "rgba(89, 105, 127, 0.19)");
-    shadow.addColorStop(1, "rgba(89, 105, 127, 0)");
-    ctx.fillStyle = shadow;
-    ctx.fillRect(-1, -1, 2, 2);
+    ctx.font = '600 ' + Math.max(4, bird.size * 0.103) + 'px ' + font;
+    ctx.fillStyle = night ? "#0c121b" : "#b8c4d0";
+    ctx.fillText(".:-=-:.", 0, 0);
     ctx.restore();
   }
 

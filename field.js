@@ -3,9 +3,7 @@
 
   const daylight = {
     background: "#fff",
-    bankRgb: [128, 147, 171],
-    hatching: "85, 103, 126",
-    edge: "255, 255, 255",
+    snowTones: [[228, 233, 238], [104, 123, 141]],
     branch: ["#a4a8ac", "#7e7977", "#b4bac0", "#888683"],
     twig: ["#777477", "#8a7b78", "#827c77", "#99928a"],
     grass: ["#c0c3c4", "#a3a09a"],
@@ -18,6 +16,7 @@
   };
   const moonlight = {
     background: "#000",
+    snowTones: [[38, 45, 56], [216, 226, 237]],
     branch: ["#9ba6b0", "#b8bdc2", "#abb8c2", "#c9cdd0"],
     twig: ["#b6bcc0", "#aba6a7", "#c4bdbb", "#ccc7c3"],
     grass: ["#8995a4", "#abaeae"],
@@ -43,13 +42,15 @@
     return unit * unit * (3 - 2 * unit);
   }
 
-  function moonlitGround(ctx, width, height, hills, drawGrain) {
+  function snowdrifts(ctx, width, height, hills, night, drawGrain) {
     const drifts = hills.map(([center, floor, span, rise, seed, strength]) => ({
       center, span, rise, strength, crest: crestProfile(floor, rise, seed, noise(seed)),
     }));
+    const [faint, strong] = (night ? moonlight : daylight).snowTones;
     const tones = Array.from({ length: 48 }, (_, i) => {
       const t = i / 47;
-      return `rgb(${Math.round(38 + 178 * t)} ${Math.round(45 + 181 * t)} ${Math.round(56 + 181 * t)})`;
+      const channels = faint.map((start, channel) => Math.round(start + (strong[channel] - start) * t));
+      return `rgb(${channels.join(" ")})`;
     });
     const glyphs = [".", ".", "'", ":", ";", "+", "x", "o", "%", "#", "@"];
     const random = noise(8776);
@@ -77,20 +78,21 @@
           const edge = smoothStep(0, 0.58, extent);
           const cap = smoothStep(-0.045, 0.095, face) * Math.exp(-1.32 * Math.max(0, face));
           const hollow = Math.exp(-(((face - 1.45) / 0.49) ** 2));
-          const light = edge * drift.strength * (1.85 * cap - 0.48 * hollow);
-          relief += light;
+          const shading = night ? 1.85 * cap - 0.48 * hollow
+            : 1.85 * Math.exp(-(((face - 0.57) / 0.60) ** 2)) + 0.18 * hollow - 0.34 * cap;
+          relief += edge * drift.strength * shading;
           surfaceCurve += edge * Math.exp(-Math.max(0, face)) * u;
         }
         const rim = smoothStep(horizon - 0.007, horizon + 0.036, depth);
         const melt = 1 - smoothStep(0.79, 0.99, depth);
         const fold = 0.5 + 0.5 * Math.sin(8.3 * lateral + 4.1 * distance) * Math.cos(4.6 * lateral - 6.2 * distance);
-        const silver = Math.min(1, Math.max(0, rim * melt * (0.25 + 0.11 * fold + 0.07 * distance + relief)));
+        const density = Math.min(1, Math.max(0, rim * melt * (0.25 + 0.11 * fold + 0.07 * distance + relief)));
         const grain = random();
-        const spacing = smoothStep(0, 0.74, silver);
-        if (silver < 0.015 || grain > 0.24 + 0.75 * spacing) continue;
+        const spacing = smoothStep(0, 0.74, density);
+        if (density < 0.015 || grain > 0.24 + 0.75 * spacing) continue;
         const fleck = Math.sin(lateral * 48 + distance * 17 + 1.4 * Math.sin(lateral * 15.7)) * 0.23;
-        const mark = Math.min(glyphs.length - 1, Math.max(0, Math.floor(silver * 10 + fleck + grain * 1.25)));
-        const tone = Math.min(tones.length - 1, Math.floor((silver * 0.85 + silver * grain * 0.15) * (tones.length - 1)));
+        const mark = Math.min(glyphs.length - 1, Math.max(0, Math.floor(density * 10 + fleck + grain * 1.25)));
+        const tone = Math.min(tones.length - 1, Math.floor((density * 0.85 + density * grain * 0.15) * (tones.length - 1)));
         ctx.fillStyle = tones[tone];
         const character = mark === 3 && Math.abs(surfaceCurve) > 0.35 && grain > 0.65
           ? (surfaceCurve > 0 ? "/" : "\\")
@@ -115,55 +117,6 @@
     ctx.font = `${weight} ${size}px ${mono}`;
     ctx.textBaseline = "middle";
     ctx.textAlign = "center";
-  }
-
-  function bank(ctx, center, floor, span, rise, seed, strength, light, drawGrain) {
-    const random = noise(seed);
-    const ridge = crestProfile(floor, rise, seed, random);
-    const thickness = u => rise * 1.9 * (1 - u * u) ** 1.35;
-    const left = Math.floor(center - span);
-    const top = Math.floor(floor - rise * 1.7);
-    const shadow = document.createElement("canvas");
-    const step = 2;
-    shadow.width = Math.max(1, Math.ceil((span * 2 + 2) / step));
-    shadow.height = Math.max(1, Math.ceil((rise * 4.5 + 2) / step));
-    const shadowContext = shadow.getContext("2d");
-    const image = shadowContext.createImageData(shadow.width, shadow.height);
-    for (let col = 0; col < shadow.width; col++) {
-      const u = (left + (col + 0.5) * step - center) / span;
-      if (Math.abs(u) >= 1) continue;
-      const edge = Math.min(1, (1 - Math.abs(u)) * 3.4);
-      const crest = ridge(u);
-      const face = thickness(u);
-      const first = Math.max(0, Math.floor((crest - top) / step));
-      const last = Math.min(shadow.height, Math.ceil((crest + face - top) / step));
-      for (let row = first; row < last; row++) {
-        const v = Math.max(0, Math.min(1, (top + (row + 0.5) * step - crest) / face));
-        const shade = strength * edge * edge * (1 - v) ** 1.85 * Math.min(1, v * 16);
-        const offset = (row * shadow.width + col) * 4;
-        image.data[offset] = light.bankRgb[0];
-        image.data[offset + 1] = light.bankRgb[1];
-        image.data[offset + 2] = light.bankRgb[2];
-        image.data[offset + 3] = Math.round(shade * 255);
-      }
-    }
-    shadowContext.putImageData(image, 0, 0);
-    ctx.drawImage(shadow, left, top, shadow.width * step, shadow.height * step);
-
-    const glyphs = [".", ".", ",", "'", "/", ":", "-"];
-    const count = Math.round(span * rise / 10);
-    for (let i = 0; i < count; i++) {
-      const u = random() * 2 - 1;
-      const v = random() ** 1.65;
-      const density = (1 - u * u) * (1 - v) * (0.4 + 0.6 * Math.cos(4 * u + seed) ** 2);
-      if (random() > density * 0.60) continue;
-      const x = center + u * span;
-      const y = ridge(u) + thickness(u) * v;
-      const alpha = strength * (0.42 + 1.2 * density);
-      ctx.fillStyle = `rgba(${light.hatching}, ${alpha})`;
-      lettering(ctx, 4 + rise * 0.12 + random() * 2.4);
-      drawGrain(glyphs[Math.floor(random() * glyphs.length)], x, y);
-    }
   }
 
   function twig(ctx, from, to, curve, weight, tone) {
@@ -295,13 +248,7 @@
     const drawGrain = layers
       ? (glyph, x, y) => layers.onGrain(glyph, x, y, ctx.font, ctx.fillStyle)
       : (glyph, x, y) => ctx.fillText(glyph, x, y);
-    if (night) {
-      moonlitGround(ctx, width, height, hills, drawGrain);
-    } else {
-      for (const [x, y, span, rise, seed, strength] of hills) {
-        bank(ctx, width * x, height * y, width * span, height * rise, seed, strength, light, drawGrain);
-      }
-    }
+    snowdrifts(ctx, width, height, hills, night, drawGrain);
     const foreground = layers?.foreground ?? ctx;
     foreground.save();
     if (layers) foreground.clearRect(0, 0, width, height);
@@ -338,14 +285,6 @@
         }
       }
       shrub(foreground, bx, by, stemHeight, dir, 1300 + i * 33, fruit, h < 0.12, light);
-    }
-    if (!night) {
-      const lowerEdge = foreground.createLinearGradient(0, height * 0.83, 0, height);
-      lowerEdge.addColorStop(0, `rgba(${light.edge}, 0)`);
-      lowerEdge.addColorStop(0.52, `rgba(${light.edge}, 0.30)`);
-      lowerEdge.addColorStop(1, light.background);
-      foreground.fillStyle = lowerEdge;
-      foreground.fillRect(0, height * 0.83, width, height * 0.17);
     }
     sites.forEach((site, i) => fallenSprig(foreground, site, i, light));
     foreground.restore();

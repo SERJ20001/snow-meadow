@@ -43,7 +43,7 @@
     return unit * unit * (3 - 2 * unit);
   }
 
-  function moonlitGround(ctx, width, height, hills) {
+  function moonlitGround(ctx, width, height, hills, drawGrain) {
     const drifts = hills.map(([center, floor, span, rise, seed, strength]) => ({
       center, span, rise, strength, crest: crestProfile(floor, rise, seed, noise(seed)),
     }));
@@ -96,7 +96,7 @@
           ? (surfaceCurve > 0 ? "/" : "\\")
           : glyphs[mark];
         const jitter = (grain - 0.5) * size * 0.13;
-        ctx.fillText(character, x + jitter, y + size * 0.33 * surfaceCurve - jitter * 0.6);
+        drawGrain(character, x + jitter, y + size * 0.33 * surfaceCurve - jitter * 0.6);
       }
       y += size * 0.86;
       line++;
@@ -117,7 +117,7 @@
     ctx.textAlign = "center";
   }
 
-  function bank(ctx, center, floor, span, rise, seed, strength, light) {
+  function bank(ctx, center, floor, span, rise, seed, strength, light, drawGrain) {
     const random = noise(seed);
     const ridge = crestProfile(floor, rise, seed, random);
     const thickness = u => rise * 1.9 * (1 - u * u) ** 1.35;
@@ -162,7 +162,7 @@
       const alpha = strength * (0.42 + 1.2 * density);
       ctx.fillStyle = `rgba(${light.hatching}, ${alpha})`;
       lettering(ctx, 4 + rise * 0.12 + random() * 2.4);
-      ctx.fillText(glyphs[Math.floor(random() * glyphs.length)], x, y);
+      drawGrain(glyphs[Math.floor(random() * glyphs.length)], x, y);
     }
   }
 
@@ -270,7 +270,7 @@
     ctx.fillText("o", separate[0], separate[1]);
   }
 
-  window.drawSnowfield = function drawSnowfield(ctx, width, height, sites, night = false) {
+  window.drawSnowfield = function drawSnowfield(ctx, width, height, sites, night = false, layers) {
     const light = night ? moonlight : daylight;
     ctx.save();
     ctx.fillStyle = light.background;
@@ -292,13 +292,19 @@
       [1.015, 0.89, 0.34, 0.148, 36, 0.39],
       [0.29, 0.927, 0.25, 0.057, 77, 0.20],
     ];
+    const drawGrain = layers
+      ? (glyph, x, y) => layers.onGrain(glyph, x, y, ctx.font, ctx.fillStyle)
+      : (glyph, x, y) => ctx.fillText(glyph, x, y);
     if (night) {
-      moonlitGround(ctx, width, height, hills);
+      moonlitGround(ctx, width, height, hills, drawGrain);
     } else {
       for (const [x, y, span, rise, seed, strength] of hills) {
-        bank(ctx, width * x, height * y, width * span, height * rise, seed, strength, light);
+        bank(ctx, width * x, height * y, width * span, height * rise, seed, strength, light, drawGrain);
       }
     }
+    const foreground = layers?.foreground ?? ctx;
+    foreground.save();
+    if (layers) foreground.clearRect(0, 0, width, height);
     const random = noise(613);
     const stems = Math.round(width / 36);
     for (let i = 0; i < stems; i++) {
@@ -311,7 +317,7 @@
       for (let k = 0; k < count; k++) {
         const dx = (random() - 0.5) * size * 1.35;
         const dy = size * (0.4 + random() * 0.7);
-        twig(ctx, [x + k, y], [x + dx, y - dy], dx * 0.08, 0.55 + depth * 0.12, light.grass[depth < 0.5 ? 0 : 1]);
+        twig(foreground, [x + k, y], [x + dx, y - dy], dx * 0.08, 0.55 + depth * 0.12, light.grass[depth < 0.5 ? 0 : 1]);
       }
     }
 
@@ -331,17 +337,18 @@
           bx = site.x + Math.sign(bx - site.x || dir) * (site.size * 0.7 + stemHeight * 0.43);
         }
       }
-      shrub(ctx, bx, by, stemHeight, dir, 1300 + i * 33, fruit, h < 0.12, light);
+      shrub(foreground, bx, by, stemHeight, dir, 1300 + i * 33, fruit, h < 0.12, light);
     }
     if (!night) {
-      const lowerEdge = ctx.createLinearGradient(0, height * 0.83, 0, height);
+      const lowerEdge = foreground.createLinearGradient(0, height * 0.83, 0, height);
       lowerEdge.addColorStop(0, `rgba(${light.edge}, 0)`);
       lowerEdge.addColorStop(0.52, `rgba(${light.edge}, 0.30)`);
       lowerEdge.addColorStop(1, light.background);
-      ctx.fillStyle = lowerEdge;
-      ctx.fillRect(0, height * 0.83, width, height * 0.17);
+      foreground.fillStyle = lowerEdge;
+      foreground.fillRect(0, height * 0.83, width, height * 0.17);
     }
-    sites.forEach((site, i) => fallenSprig(ctx, site, i, light));
+    sites.forEach((site, i) => fallenSprig(foreground, site, i, light));
+    foreground.restore();
     ctx.restore();
   };
 })();

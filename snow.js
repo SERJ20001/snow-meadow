@@ -3,9 +3,7 @@
   const canvas = root?.querySelector("canvas[data-snow]");
   if (!canvas) return;
   const ctx = canvas.getContext("2d", { alpha: false });
-  const field = document.createElement("canvas");
-  const fieldContext = field.getContext("2d", { alpha: false });
-  if (!ctx || !fieldContext) return;
+  if (!ctx) return;
 
   const night = Boolean(root.closest('[data-snow-theme="dark"]'));
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -30,6 +28,7 @@
   let width = 0;
   let height = 0;
   let ratio = 1;
+  let surface;
   let birds = [];
   let flakes = [];
   let powder = [];
@@ -144,7 +143,8 @@
       }
       flake.x += (3 + 5 * flake.depth + 6 * Math.sin(time * 0.72 + flake.phase)
         + 2 * Math.sin(time * 1.58 + flake.y * 0.03) + flake.vx) * dt;
-      flake.y += (12 + 24 * flake.depth + flake.vy) * dt;
+      const fallSpeed = 12 + 24 * flake.depth + flake.vy;
+      flake.y += fallSpeed * dt;
       const drag = Math.exp(-2.9 * dt);
       flake.vx *= drag;
       flake.vy *= drag;
@@ -153,6 +153,7 @@
       if (flake.y >= flake.ground) {
         flake.y = flake.ground;
         flake.landed = time;
+        surface.land(flake.x, flake.y, flake.depth, fallSpeed, time);
       }
     }
     for (const grain of powder) {
@@ -200,7 +201,7 @@
 
   function draw() {
     if (!width || !height) return;
-    ctx.drawImage(field, 0, 0, width, height);
+    surface.draw(motion.matches ? Infinity : time);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     drawFlakes(false);
@@ -265,12 +266,11 @@
     height = bounds.height;
     ratio = nextRatio;
     if (!width || !height) return;
-    canvas.width = field.width = Math.round(width * ratio);
-    canvas.height = field.height = Math.round(height * ratio);
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    fieldContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
     birds = makeBirds();
-    window.drawSnowfield(fieldContext, width, height, birds.map(bird => bird.home), night);
+    surface = window.createSnowSurface(ctx, width, height, birds.map(bird => bird.home), night);
     seed = 135941;
     flakes = Array.from({ length: Math.round(width * height / 2750) + 19 }, () => snowflake(true));
     powder = [];
@@ -297,7 +297,7 @@
       const divisor = Math.max(1, distance);
       flake.vx = clamp(flake.vx + rx / divisor * force + clamp(dx, -34, 34) * 1.6, -240, 240);
       flake.vy = clamp(flake.vy + ry / divisor * force - 21, -190, 150);
-      flake.landed = null;
+      if (12 + 24 * flake.depth + flake.vy < 0) flake.landed = null;
     }
     if (y > height * 0.36 && y < height * 0.96) {
       const count = Math.min(18, tap ? 14 : 4 + Math.floor(travel * 0.19));

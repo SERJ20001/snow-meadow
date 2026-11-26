@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru" data-snow-theme="dark">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#000000">
+    <script>
+      if (new URLSearchParams(location.search).get("theme") === "light") {
+        document.documentElement.dataset.snowTheme = "light";
+        document.querySelector('meta[name="theme-color"]').content = "#ffffff";
+      }
+    </script>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./snow.css">
+    <script src="./field.js" defer></script>
+    <script src="./bullfinch.js" defer></script>
+    <script src="./snow.js" defer></script>
+    <title>Снегири на поляне</title>
+  </head>
+  <body class="snow-demo">
+    <footer id="snow-meadow" aria-label="Зимняя поляна">
+      <canvas data-snow role="button" tabindex="0" aria-label="Снегири клюют ягоды на снегу. Проведите по поляне или нажмите пробел, чтобы разогнать снег и вспугнуть птиц."></canvas>
+      <p class="snow-caption" lang="en">Be curious.</p>
+    </footer>
+  </body>
+</html>

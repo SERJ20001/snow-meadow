@@ -1,0 +1,87 @@
+@font-face {
+  font-family: "Geist Mono";
+  src: url("./fonts/geist-mono.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root[data-snow-theme="dark"],
+#snow-meadow[data-snow-theme="dark"] {
+  --snow-background: #000;
+  --snow-caption: #999;
+  --snow-color-scheme: dark;
+}
+
+.snow-demo {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  align-content: end;
+  background: var(--snow-background, #fff);
+  color-scheme: var(--snow-color-scheme, light);
+}
+
+.snow-demo > #snow-meadow {
+  margin-bottom: max(3rem, env(safe-area-inset-bottom));
+}
+
+#snow-meadow {
+  width: 100%;
+  overflow: hidden;
+  background: var(--snow-background, #fff);
+  color-scheme: var(--snow-color-scheme, light);
+}
+
+#snow-meadow canvas {
+  display: block;
+  width: 100%;
+  height: clamp(288px, 35vw, 430px);
+  touch-action: pan-y;
+  mask-image: linear-gradient(to bottom, transparent, #000 12% 88%, transparent);
+}
+
+#snow-meadow canvas:focus-visible {
+  outline: 1px dashed #87919a;
+  outline-offset: -3px;
+}
+
+#snow-meadow .snow-caption {
+  box-sizing: border-box;
+  width: min(100%, 39rem);
+  margin: 2rem auto 0;
+  padding-inline: 1.25rem;
+  color: var(--snow-caption, #646464);
+  font: 400 0.72rem/1.5 "Geist Mono", ui-monospace, Menlo, Consolas, monospace;
+  text-align: left;
+}
+
+@media (max-width: 539px) {
+  #snow-meadow canvas {
+    height: clamp(250px, 39svh, 340px);
+  }
+
+  .snow-demo > #snow-meadow {
+    margin-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  #snow-meadow .snow-caption {
+    margin-top: 1.5rem;
+    padding-inline-start: max(1.25rem, env(safe-area-inset-left, 0px));
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  #snow-meadow canvas {
+    height: clamp(158px, 65svh, 265px);
+  }
+
+  .snow-demo > #snow-meadow {
+    margin-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  #snow-meadow .snow-caption {
+    margin-top: 0.5rem;
+    padding-inline-start: max(1.25rem, env(safe-area-inset-left, 0px));
+  }
+}

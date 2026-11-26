@@ -10,6 +10,7 @@
   --snow-background: #000;
   --snow-caption: #999;
   --snow-color-scheme: dark;
+  --snow-exposure: brightness(0.88);
 }
 
 .snow-demo {
@@ -38,6 +39,7 @@
   width: 100%;
   height: clamp(288px, 35vw, 430px);
   touch-action: pan-y;
+  filter: var(--snow-exposure, none);
   mask-image: linear-gradient(to bottom, transparent, #000 12% 88%, transparent);
 }
 

@@ -4,7 +4,6 @@
   const daylight = {
     background: "#fff",
     bankRgb: [128, 147, 171],
-    bankContrast: 1,
     hatching: "85, 103, 126",
     edge: "255, 255, 255",
     branch: ["#a4a8ac", "#7e7977", "#b4bac0", "#888683"],
@@ -19,10 +18,6 @@
   };
   const moonlight = {
     background: "#000",
-    bankRgb: [214, 225, 244],
-    bankContrast: 1.32,
-    hatching: "209, 224, 245",
-    edge: "0, 0, 0",
     branch: ["#9ba6b0", "#b8bdc2", "#abb8c2", "#c9cdd0"],
     twig: ["#b6bcc0", "#aba6a7", "#c4bdbb", "#ccc7c3"],
     grass: ["#8995a4", "#abaeae"],
@@ -34,33 +29,78 @@
     looseBerry: "#e46a65",
   };
 
-  function moonlitGround(ctx, width, height) {
-    const surface = document.createElement("canvas");
-    surface.width = Math.max(1, Math.ceil(width / 3));
-    surface.height = Math.max(1, Math.ceil(height / 3));
-    const painter = surface.getContext("2d");
-    const pixels = painter.createImageData(surface.width, surface.height);
-    for (let col = 0; col < surface.width; col++) {
-      const x = (col + 0.5) / surface.width;
-      const horizon = 0.408 + 0.009 * Math.cos(x * 8.6 + 1.8) + 0.006 * Math.sin(13 * x - 0.2);
-      for (let row = 0; row < surface.height; row++) {
-        const y = (row + 0.5) / surface.height;
-        const v = Math.max(0, Math.min(1, (y - horizon) / (1 - horizon)));
-        const onset = Math.min(1, v / 0.1);
-        const lip = onset * onset * (3 - 2 * onset);
-        const foreground = Math.min(1, (1 - v) / 0.28);
-        const melt = foreground * foreground * (3 - 2 * foreground);
-        const folds = 0.5 + 0.5 * Math.sin(5.2 * x + 4 * v) * Math.cos(9.7 * x - 3.8 * v);
-        const silver = lip * melt * (25 + 66 * Math.sqrt(v) + 36 * folds);
-        const offset = (row * surface.width + col) * 4;
-        pixels.data[offset] = silver * 0.82;
-        pixels.data[offset + 1] = silver * 0.91;
-        pixels.data[offset + 2] = silver;
-        pixels.data[offset + 3] = 255;
+  function crestProfile(floor, rise, seed, random) {
+    const angle = (random() - 0.5) * rise * 0.9;
+    const bend = 0.13 + random() * 0.21;
+    return u => {
+      const mound = 1 - u * u;
+      return floor + u * angle - rise * mound * (1 + bend * Math.sin(3.2 * u + seed));
+    };
+  }
+
+  function smoothStep(from, to, value) {
+    const unit = Math.min(1, Math.max(0, (value - from) / (to - from)));
+    return unit * unit * (3 - 2 * unit);
+  }
+
+  function moonlitGround(ctx, width, height, hills) {
+    const drifts = hills.map(([center, floor, span, rise, seed, strength]) => ({
+      center, span, rise, strength, crest: crestProfile(floor, rise, seed, noise(seed)),
+    }));
+    const tones = Array.from({ length: 48 }, (_, i) => {
+      const t = i / 47;
+      return `rgb(${Math.round(38 + 178 * t)} ${Math.round(45 + 181 * t)} ${Math.round(56 + 181 * t)})`;
+    });
+    const glyphs = [".", ".", "'", ":", ";", "+", "x", "o", "%", "#", "@"];
+    const random = noise(8776);
+    const compact = width < 640;
+    let line = 0;
+    for (let y = height * 0.36; y < height * 0.991;) {
+      const depth = y / height;
+      const distance = Math.max(0, (depth - 0.36) / 0.64);
+      const size = (compact ? 5.45 : 6.35) + distance * (compact ? 2.5 : 3.0);
+      const step = size * 0.59;
+      lettering(ctx, size, 600);
+      for (let x = (line % 2) * step * 0.42; x < width; x += step) {
+        const lateral = x / width;
+        let horizon = 0.411;
+        let relief = 0;
+        let surfaceCurve = 0;
+        for (const drift of drifts) {
+          const u = (lateral - drift.center) / drift.span;
+          if (Math.abs(u) >= 1) continue;
+          const ridge = drift.crest(u);
+          horizon = Math.min(horizon, ridge);
+          const extent = 1 - u * u;
+          const face = (depth - ridge) / (drift.rise * (0.28 + 0.82 * extent));
+          if (face < -0.05 || face > 2.6) continue;
+          const edge = smoothStep(0, 0.58, extent);
+          const cap = smoothStep(-0.045, 0.095, face) * Math.exp(-1.32 * Math.max(0, face));
+          const hollow = Math.exp(-(((face - 1.45) / 0.49) ** 2));
+          const light = edge * drift.strength * (1.85 * cap - 0.48 * hollow);
+          relief += light;
+          surfaceCurve += edge * Math.exp(-Math.max(0, face)) * u;
+        }
+        const rim = smoothStep(horizon - 0.007, horizon + 0.036, depth);
+        const melt = 1 - smoothStep(0.79, 0.99, depth);
+        const fold = 0.5 + 0.5 * Math.sin(8.3 * lateral + 4.1 * distance) * Math.cos(4.6 * lateral - 6.2 * distance);
+        const silver = Math.min(1, Math.max(0, rim * melt * (0.25 + 0.11 * fold + 0.07 * distance + relief)));
+        const grain = random();
+        const spacing = smoothStep(0, 0.74, silver);
+        if (silver < 0.015 || grain > 0.24 + 0.75 * spacing) continue;
+        const fleck = Math.sin(lateral * 48 + distance * 17 + 1.4 * Math.sin(lateral * 15.7)) * 0.23;
+        const mark = Math.min(glyphs.length - 1, Math.max(0, Math.floor(silver * 10 + fleck + grain * 1.25)));
+        const tone = Math.min(tones.length - 1, Math.floor((silver * 0.85 + silver * grain * 0.15) * (tones.length - 1)));
+        ctx.fillStyle = tones[tone];
+        const character = mark === 3 && Math.abs(surfaceCurve) > 0.35 && grain > 0.65
+          ? (surfaceCurve > 0 ? "/" : "\\")
+          : glyphs[mark];
+        const jitter = (grain - 0.5) * size * 0.13;
+        ctx.fillText(character, x + jitter, y + size * 0.33 * surfaceCurve - jitter * 0.6);
       }
+      y += size * 0.86;
+      line++;
     }
-    painter.putImageData(pixels, 0, 0);
-    ctx.drawImage(surface, 0, 0, width, height);
   }
 
   function noise(seed) {
@@ -79,12 +119,7 @@
 
   function bank(ctx, center, floor, span, rise, seed, strength, light) {
     const random = noise(seed);
-    const angle = (random() - 0.5) * rise * 0.9;
-    const bend = 0.13 + random() * 0.21;
-    const ridge = u => {
-      const mound = 1 - u * u;
-      return floor + u * angle - rise * mound * (1 + bend * Math.sin(3.2 * u + seed));
-    };
+    const ridge = crestProfile(floor, rise, seed, random);
     const thickness = u => rise * 1.9 * (1 - u * u) ** 1.35;
     const left = Math.floor(center - span);
     const top = Math.floor(floor - rise * 1.7);
@@ -109,7 +144,7 @@
         image.data[offset] = light.bankRgb[0];
         image.data[offset + 1] = light.bankRgb[1];
         image.data[offset + 2] = light.bankRgb[2];
-        image.data[offset + 3] = Math.round(shade * 255 * light.bankContrast);
+        image.data[offset + 3] = Math.round(shade * 255);
       }
     }
     shadowContext.putImageData(image, 0, 0);
@@ -244,7 +279,6 @@
       ctx.restore();
       return;
     }
-    if (night) moonlitGround(ctx, width, height);
     const ratio = Math.min(1, width / 960);
     const perspective = Math.min(1, height / 400);
     const hills = [
@@ -258,8 +292,12 @@
       [1.015, 0.89, 0.34, 0.148, 36, 0.39],
       [0.29, 0.927, 0.25, 0.057, 77, 0.20],
     ];
-    for (const [x, y, span, rise, seed, strength] of hills) {
-      bank(ctx, width * x, height * y, width * span, height * rise, seed, strength, light);
+    if (night) {
+      moonlitGround(ctx, width, height, hills);
+    } else {
+      for (const [x, y, span, rise, seed, strength] of hills) {
+        bank(ctx, width * x, height * y, width * span, height * rise, seed, strength, light);
+      }
     }
     const random = noise(613);
     const stems = Math.round(width / 36);
@@ -295,12 +333,14 @@
       }
       shrub(ctx, bx, by, stemHeight, dir, 1300 + i * 33, fruit, h < 0.12, light);
     }
-    const lowerEdge = ctx.createLinearGradient(0, height * 0.83, 0, height);
-    lowerEdge.addColorStop(0, `rgba(${light.edge}, 0)`);
-    lowerEdge.addColorStop(0.52, `rgba(${light.edge}, 0.30)`);
-    lowerEdge.addColorStop(1, light.background);
-    ctx.fillStyle = lowerEdge;
-    ctx.fillRect(0, height * 0.83, width, height * 0.17);
+    if (!night) {
+      const lowerEdge = ctx.createLinearGradient(0, height * 0.83, 0, height);
+      lowerEdge.addColorStop(0, `rgba(${light.edge}, 0)`);
+      lowerEdge.addColorStop(0.52, `rgba(${light.edge}, 0.30)`);
+      lowerEdge.addColorStop(1, light.background);
+      ctx.fillStyle = lowerEdge;
+      ctx.fillRect(0, height * 0.83, width, height * 0.17);
+    }
     sites.forEach((site, i) => fallenSprig(ctx, site, i, light));
     ctx.restore();
   };

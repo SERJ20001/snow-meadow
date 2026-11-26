@@ -1,0 +1,74 @@
+@font-face {
+  font-family: "Geist Mono";
+  src: url("../fonts/geist-mono.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+.dunes-demo {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  align-content: end;
+  background: #090908;
+}
+
+#noir-dunes {
+  box-sizing: border-box;
+  width: 100%;
+  overflow: hidden;
+  background: #090908;
+  color-scheme: dark;
+  padding-bottom: max(3rem, env(safe-area-inset-bottom));
+}
+
+#noir-dunes canvas {
+  display: block;
+  width: 100%;
+  height: clamp(320px, 38vw, 520px);
+  touch-action: pan-y;
+}
+
+#noir-dunes canvas:focus-visible {
+  outline: 1px dashed #a59d8b;
+  outline-offset: -3px;
+}
+
+#noir-dunes .dunes-caption {
+  box-sizing: border-box;
+  width: min(100%, 39rem);
+  margin: 2rem auto 0;
+  padding-inline: 1.25rem;
+  color: #a7a298;
+  font: 400 0.72rem/1.5 "Geist Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+
+@media (max-width: 539px) {
+  #noir-dunes {
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  #noir-dunes canvas {
+    height: clamp(270px, 41svh, 365px);
+  }
+
+  #noir-dunes .dunes-caption {
+    margin-top: 1.5rem;
+    padding-inline-start: max(1.25rem, env(safe-area-inset-left, 0px));
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  #noir-dunes {
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  #noir-dunes canvas {
+    height: min(69svh, 285px);
+  }
+
+  #noir-dunes .dunes-caption {
+    margin-top: 0.5rem;
+  }
+}
